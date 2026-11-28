@@ -1,0 +1,9 @@
+{
+  "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
+  "name": "horcrux",
+  "version-string": "git-5e848ab",
+  "description": "Split a file into encrypted shards that can be recombined with a threshold of shards",
+  "homepage": "https://github.com/jesseduffield/horcrux",
+  "license": "MIT",
+  "supports": "(linux | windows | osx) & (x64 | arm64)"
+}

@@ -1,0 +1,17 @@
+{
+  "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
+  "name": "ombracrux",
+  "version-string": "0.3.0-beta",
+  "description": "Post-quantum resilient threshold storage desktop application (Tauri)",
+  "homepage": "https://github.com/ABiswasDev/Ombracrux",
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "supports": "((linux & x64) | (osx & (x64 | arm64)) | (windows & x64 & !uwp))",
+  "features": {
+    "nodejs22": {
+      "description": "Use the standalone nodejs22 host tool when no usable system Node.js is available",
+      "dependencies": [
+        { "name": "nodejs22", "host": true }
+      ]
+    }
+  }
+}

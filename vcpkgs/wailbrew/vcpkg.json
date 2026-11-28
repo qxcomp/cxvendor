@@ -1,0 +1,9 @@
+{
+  "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
+  "name": "wailbrew",
+  "version-semver": "0.15.3",
+  "description": "Native Homebrew GUI manager for macOS, built with Wails v3",
+  "homepage": "https://www.wailbrew.app/",
+  "license": "MIT",
+  "supports": "osx & (x64 | arm64)"
+}

@@ -1,0 +1,18 @@
+wailbrew is built from the v0.15.3 source tree and installed under:
+
+    tools/wailbrew/WailBrew.app
+
+Run it with:
+
+    open tools/wailbrew/WailBrew.app
+
+Homebrew must be installed locally; wailbrew is a graphical front-end for
+brew formulae, casks and services.
+
+The port patches Wails v3 and all Go modules down to Go 1.25
+(GOEXPERIMENT=jsonv2, GOTOOLCHAIN=local) and targets macOS 11 via CGO
+deployment flags. Building requires a macOS 12+ host with Go 1.25+,
+Node 20.19-23.x and pnpm (12.18.0 via corepack when available). Whether the
+resulting binary launches on macOS 11 must be verified on the target machine.
+The installed app is ad-hoc re-signed, so Gatekeeper may ask for approval on
+first launch.

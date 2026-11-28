@@ -1,0 +1,10 @@
+horcrux installs a single self-contained command-line tool.
+
+    Linux/macOS: tools/horcrux/horcrux
+    Windows:     tools/horcrux/horcrux.exe
+
+Examples:
+    horcrux split diary.txt
+    horcrux bind [<directory>]
+
+CGO is disabled, so there are no runtime library dependencies.

@@ -1,0 +1,12 @@
+ombracrux installs the desktop application under tools/ombracrux/.
+
+    Linux:   tools/ombracrux/Ombracrux.AppImage   (needs FUSE, or --appimage-extract-and-run)
+    Windows: tools/ombracrux/Ombracrux.exe
+    macOS:   open tools/ombracrux/Ombracrux.app
+
+The macOS x64 build is compiled from source because upstream publishes no
+x64 macOS asset. It targets macOS 11+; if the build host has no suitable
+Node.js (20.19+ or 22.12+, but <24), enable the 'nodejs22' feature.
+
+This is a GUI application, not a C/C++ library: there are no headers or
+CMake targets. The upstream license is PolyForm Noncommercial 1.0.0.
