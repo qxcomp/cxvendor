@@ -44,6 +44,8 @@ if(VCPKG_TARGET_IS_OSX)
         message(FATAL_ERROR "tangit requires Go >= 1.25 (patched source), found ${_TANGIT_GO_VERSION}")
     endif()
 
+    message(STATUS "tangit: Go version check passed: ${_TANGIT_GO_VERSION} (>= 1.25, GOTOOLCHAIN=local)")
+
     set(_TANGIT_GO_BUILD_DIR "${CURRENT_BUILDTREES_DIR}/${TARGET_TRIPLET}-rel")
     set(_TANGIT_GO_MODCACHE "${CURRENT_BUILDTREES_DIR}/go-mod-cache")
     file(MAKE_DIRECTORY "${_TANGIT_GO_BUILD_DIR}")
@@ -132,6 +134,7 @@ if(VCPKG_TARGET_IS_OSX)
     # Fetch every go.mod in the pristine go.sum into the isolated cache. Go
     # itself refuses to download modules whose go directive is newer than the
     # local toolchain.
+    message(STATUS "tangit: start downloading Go dependencies (first build may take a while)")
     set(_TANGIT_UPPER "A;B;C;D;E;F;G;H;I;J;K;L;M;N;O;P;Q;R;S;T;U;V;W;X;Y;Z")
     file(STRINGS "${_TANGIT_GO_SUM_ORIG}" _TANGIT_SUM_LINES)
     foreach(_l IN LISTS _TANGIT_SUM_LINES)

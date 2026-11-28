@@ -44,6 +44,8 @@ if(CMAKE_MATCH_1 LESS 1 OR (CMAKE_MATCH_1 EQUAL 1 AND CMAKE_MATCH_2 LESS 25))
     message(FATAL_ERROR "wailbrew: Go >= 1.25 is required, found ${_WB_GO_VERSION}")
 endif()
 
+message(STATUS "wailbrew: Go version check passed: ${_WB_GO_VERSION} (>= 1.25, GOTOOLCHAIN=local)")
+
 if(VCPKG_TARGET_ARCHITECTURE STREQUAL "x64")
     set(_WB_GOARCH "amd64")
 elseif(VCPKG_TARGET_ARCHITECTURE STREQUAL "arm64")
@@ -139,6 +141,7 @@ endif()
 
 # Seed every go.mod in the pristine go.sum before Go reads it. Go 1.25 refuses
 # to download modules whose own go.mod declares a newer toolchain.
+message(STATUS "wailbrew: start downloading Go dependencies (first build may take a while)")
 set(_WB_UPPER "A;B;C;D;E;F;G;H;I;J;K;L;M;N;O;P;Q;R;S;T;U;V;W;X;Y;Z")
 file(STRINGS "${_WB_GO_SUM_ORIG}" _WB_SUM_LINES)
 foreach(_wb_line IN LISTS _WB_SUM_LINES)
@@ -229,6 +232,33 @@ foreach(_wb_pass RANGE 1 8)
         break()
     endif()
 endforeach()
+
+# Wails v3.1.0 references SMAppService (macOS 13+ SDK) in its cgo autostart
+# file. Guard the Objective-C blocks with the SDK version so builds with an
+# older SDK fall back to the LaunchAgent path instead of failing to compile.
+set(_WB_WAILS_AUTOSTART
+    "${_WB_GO_MODCACHE}/github.com/wailsapp/wails/v3@v3.1.0/pkg/application/autostart_darwin_smappservice.go")
+if(NOT EXISTS "${_WB_WAILS_AUTOSTART}")
+    message(FATAL_ERROR "wailbrew: Wails autostart source not found: ${_WB_WAILS_AUTOSTART}")
+endif()
+file(READ "${_WB_WAILS_AUTOSTART}" _wb_autostart_src)
+if(NOT _wb_autostart_src MATCHES "__MAC_OS_X_VERSION_MAX_ALLOWED >= 130000")
+    string(REPLACE "\tif (@available(macOS 13.0, *)) {\n\t\t@autoreleasepool {"
+                   "\n#if __MAC_OS_X_VERSION_MAX_ALLOWED >= 130000\n\tif (@available(macOS 13.0, *)) {\n\t\t@autoreleasepool {"
+                   _wb_autostart_src "${_wb_autostart_src}")
+    string(REPLACE "\t}\n\treturn SMAS_UNAVAILABLE;"
+                   "\t}\n#endif\n\treturn SMAS_UNAVAILABLE;"
+                   _wb_autostart_src "${_wb_autostart_src}")
+    string(REPLACE "\t}\n\treturn 0;"
+                   "\t}\n#endif\n\treturn 0;"
+                   _wb_autostart_src "${_wb_autostart_src}")
+    if(NOT _wb_autostart_src MATCHES "#if __MAC_OS_X_VERSION_MAX_ALLOWED >= 130000")
+        message(FATAL_ERROR "wailbrew: failed to patch Wails SMAppService source")
+    endif()
+    file(CHMOD "${_WB_WAILS_AUTOSTART}"
+        PERMISSIONS OWNER_READ OWNER_WRITE GROUP_READ WORLD_READ)
+    file(WRITE "${_WB_WAILS_AUTOSTART}" "${_wb_autostart_src}")
+endif()
 
 # --- frontend (updainium-style macOS 11 adaptations) ---
 find_program(_WB_NODE NAMES node REQUIRED)
@@ -331,10 +361,12 @@ if(NOT EXISTS "${SOURCE_PATH}/frontend/dist/index.html")
     message(FATAL_ERROR "wailbrew: frontend build did not produce dist/index.html")
 endif()
 
+set(_WB_LDFLAGS "-w -s -X main.Version=${_WB_VERSION}")
+
 vcpkg_execute_required_process(
     COMMAND "${CMAKE_COMMAND}" -E env ${_WB_GO_ENV}
         "${_WB_GO}" build -tags production -trimpath -buildvcs=false
-        -ldflags="-w -s -X main.Version=${_WB_VERSION}"
+        -ldflags=${_WB_LDFLAGS}
         -o "${_WB_BINARY}" .
     WORKING_DIRECTORY "${SOURCE_PATH}"
     LOGNAME wailbrew-go-build-macos
