@@ -1,0 +1,18 @@
+openidea is a GUI tool and does not provide any C/C++ headers or libraries.
+The executable is installed under tools/openidea.
+
+Linux:
+  <vcpkg_root>/installed/<triplet>/tools/openidea/OpenIDEA.AppImage
+  Needs FUSE, or run with --appimage-extract on distributions without it.
+
+macOS:
+  <vcpkg_root>/installed/<triplet>/tools/openidea/OpenIDEA.app
+  macOS 11 Big Sur is supported, but install the latest Safari update first so
+  OpenIDEA can load a newer WebKit. The installed app is ad-hoc codesigned;
+  re-sign it after modifying any file inside the bundle.
+
+Windows:
+  <vcpkg_root>/installed/<triplet>/tools/openidea/openidea.exe
+  Windows 10/11 only (WebView2 runtime is built in). Windows 7, 8 and 8.1 are
+  not supported. Portable packages are not code-signed, so SmartScreen may
+  warn on first run; choose "More info" then "Run anyway".
