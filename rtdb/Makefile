@@ -18,13 +18,18 @@ MYSQL_CFLAGS := $(shell pkg-config --cflags mariadb 2>/dev/null || \
                        echo -I/usr/include/mysql)
 PGSQL_CFLAGS := $(shell pkg-config --cflags libpq 2>/dev/null)
 
+# libyaml/libfyaml 只需要编译期头文件；tomlc17 上游无 pkg-config。
+LIBYAML_CFLAGS  := $(shell pkg-config --cflags yaml-0.1 2>/dev/null)
+LIBFYAML_CFLAGS := $(shell pkg-config --cflags libfyaml 2>/dev/null)
+TOMLC17_CFLAGS  := $(if $(TOMLC17_INCLUDE_DIR),-I$(TOMLC17_INCLUDE_DIR),)
+
 TESTS := rclone python ruby guile vte notify dbus curl sqlite3 bdb \
          ffmpeg mpv clang mysql pgsql nghttp2 nghttp3 wasmtime wasmedge \
          libevent libuv libev \
          libxml2 expat tinyxml2 \
          gdbm lmdb leveldb \
          mxml opendal \
-         md4c cmark gumbo lexbor \
+         md4c cmark gumbo lexbor libyaml libfyaml tomlc17 \
          protobuf-c thrift_c_glib libcbor tinycbor msgpack avro fastipc lcm tachyon nng mosquitto zmq libgccjit luajit mir lightning reproc fswatch \
          mbedtls wolfssl gnutls pcre2 tre re2
 
@@ -68,6 +73,11 @@ $(BUILD)/test_vte: tests/test_vte.c vte_dyn.c tests/test_common.h
 # mysql/pgsql：仅编译期头文件路径
 $(BUILD)/test_mysql: CFLAGS += $(MYSQL_CFLAGS)
 $(BUILD)/test_pgsql: CFLAGS += $(PGSQL_CFLAGS)
+
+# libyaml/libfyaml/tomlc17：仅编译期头文件路径
+$(BUILD)/test_libyaml: CFLAGS += $(LIBYAML_CFLAGS)
+$(BUILD)/test_libfyaml: CFLAGS += $(LIBFYAML_CFLAGS)
+$(BUILD)/test_tomlc17: CFLAGS += $(TOMLC17_CFLAGS)
 
 # fswatch：测试用 pthread 触发事件并停止监控
 $(BUILD)/test_fswatch: CFLAGS += -pthread
