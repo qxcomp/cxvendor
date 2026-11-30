@@ -1,0 +1,9 @@
+{
+  "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
+  "name": "vlang-git",
+  "version-string": "git-master",
+  "description": "V compiler built from the upstream master git checkout",
+  "homepage": "https://github.com/vlang/v",
+  "license": "MIT",
+  "supports": "(linux | windows | osx) & (x64 | arm64)"
+}

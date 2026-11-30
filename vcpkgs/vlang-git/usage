@@ -1,0 +1,32 @@
+vlang-git provides the V compiler built from the upstream master branch.
+
+Location
+  Linux/macOS: tools/vlang-git/v
+  Windows:     tools/vlang-git\v.exe
+The extracted upstream tree is installed next to the compiler (including vc/
+and the bundled TCC binaries), so tools/vlang-git is the V vroot.
+
+Run
+  v version
+  v run hello.v
+  v self
+`v version` prints V <version> <7-char master hash>. The hash comes from a
+metadata-only .git/HEAD written at build time, not from a usable git repo.
+
+Updating
+  This port tracks master HEAD and keeps the version string "git-master", so
+  a plain `vcpkg install` restores the previously cached package instead of
+  fetching new commits. Rebuild from current master with binary caching
+  disabled:
+
+    vcpkg remove vlang-git:$triplet
+    vcpkg install vlang-git:$triplet --overlay-ports=<path-to>/vcpkgs --binarysource=clear
+
+  The source is GitHub's master.tar.gz, fetched over TLS without a SHA512 pin
+  because its contents change with every upstream commit. The installed tree
+  contains only a metadata-only .git/HEAD used for the version hash.
+
+Build requirements
+  Linux/macOS need git, a C compiler and make. Windows uses upstream makev.bat
+  and needs git plus PowerShell (TCC/Clang/GCC/MSVC are chosen by that script).
+  The triplet's OS and architecture must match the build host.
