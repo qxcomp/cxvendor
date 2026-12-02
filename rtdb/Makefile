@@ -22,11 +22,15 @@ PGSQL_CFLAGS := $(shell pkg-config --cflags libpq 2>/dev/null)
 LIBYAML_CFLAGS  := $(shell pkg-config --cflags yaml-0.1 2>/dev/null)
 LIBFYAML_CFLAGS := $(shell pkg-config --cflags libfyaml 2>/dev/null)
 TOMLC17_CFLAGS  := $(if $(TOMLC17_INCLUDE_DIR),-I$(TOMLC17_INCLUDE_DIR),)
+# libetpan2 只需要 2.x 编译期头文件；链接期仍不链目标库
+LIBETPAN2_CFLAGS := $(if $(LIBETPAN2_INCLUDE_DIR),-I$(LIBETPAN2_INCLUDE_DIR),)
+# dav1d 只需要编译期头文件；链接期仍不链目标库
+DAV1D_CFLAGS := $(shell pkg-config --cflags dav1d 2>/dev/null)
 
 TESTS := rclone python ruby guile vte notify dbus curl sqlite3 bdb \
          ffmpeg mpv clang mysql pgsql nghttp2 nghttp3 wasmtime wasmedge \
          libevent libuv libev \
-         libxml2 expat tinyxml2 \
+         libxml2 expat tinyxml2 libetpan1 libetpan2 dav1d \
          gdbm lmdb leveldb \
          mxml opendal \
          md4c cmark gumbo lexbor libyaml libfyaml tomlc17 \
@@ -78,6 +82,12 @@ $(BUILD)/test_pgsql: CFLAGS += $(PGSQL_CFLAGS)
 $(BUILD)/test_libyaml: CFLAGS += $(LIBYAML_CFLAGS)
 $(BUILD)/test_libfyaml: CFLAGS += $(LIBFYAML_CFLAGS)
 $(BUILD)/test_tomlc17: CFLAGS += $(TOMLC17_CFLAGS)
+
+# libetpan2：仅编译期头文件路径
+$(BUILD)/test_libetpan2: CFLAGS += $(LIBETPAN2_CFLAGS)
+
+# dav1d：仅编译期头文件路径
+$(BUILD)/test_dav1d: CFLAGS += $(DAV1D_CFLAGS)
 
 # fswatch：测试用 pthread 触发事件并停止监控
 $(BUILD)/test_fswatch: CFLAGS += -pthread
