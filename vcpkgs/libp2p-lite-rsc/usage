@@ -1,0 +1,14 @@
+libp2p-lite-rsc provides C bindings for rust-libp2p (without QUIC):
+
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(LIBP2P_LITE_RSC REQUIRED IMPORTED_TARGET libp2p-lite-rsc)
+    target_link_libraries(main PRIVATE PkgConfig::LIBP2P_LITE_RSC)
+
+Or link directly:
+    -lp2p-lite-rsc
+
+Headers:
+    #include <libp2p-lite-rsc.h>
+
+Rust ABI shared library is also installed as libp2p-lite-rsn (same API surface,
+no C header). The lite variant removes QUIC transport (tcp/dns only).
