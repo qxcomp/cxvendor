@@ -1,0 +1,9 @@
+{
+  "name": "opendal-rsc",
+  "version-semver": "0.59.5",
+  "port-version": 3,
+  "description": "C binding for Apache OpenDAL: one API for S3, GCS, fs and 50+ storage services",
+  "homepage": "https://github.com/apache/opendal",
+  "license": "Apache-2.0",
+  "supports": "(linux | osx) & (x64 | arm64) & !static"
+}

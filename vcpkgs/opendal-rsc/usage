@@ -1,0 +1,14 @@
+opendal-rsc provides Apache OpenDAL C binding (libopendal_c):
+
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(OPENDAL_C REQUIRED IMPORTED_TARGET opendal_c)
+    target_link_libraries(main PRIVATE PkgConfig::OPENDAL_C)
+
+Or link directly:
+    -lopendal_c
+
+Headers:
+    #include <opendal.h>
+
+Rust ABI shared library is also installed as libopendal_c-rsn (no C header).
+Enabled services: memory, fs, github, sftp, webdav, http.
