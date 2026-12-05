@@ -1,0 +1,9 @@
+{
+  "name": "libcfd-rsc",
+  "version-semver": "0.3.1",
+  "port-version": 1,
+  "description": "Cloudflare Tunnel client library (libcfd): QUIC/HTTP2 edge, quick/named tunnels",
+  "homepage": "https://github.com/apersomany/libcfd",
+  "license": "Apache-2.0",
+  "supports": "(linux | osx) & (x64 | arm64) & !static"
+}

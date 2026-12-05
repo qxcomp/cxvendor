@@ -1,0 +1,16 @@
+libcfd-rsc provides C bindings for libcfd (Cloudflare Tunnel client):
+
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(LIBCFD_RSC REQUIRED IMPORTED_TARGET libcfd-rsc)
+    target_link_libraries(main PRIVATE PkgConfig::LIBCFD_RSC)
+
+Or link directly:
+    -lcfd-rsc
+
+Headers:
+    #include <libcfd-rsc.h>
+
+Rust ABI shared library is also installed as libcfd-rsn (no C header).
+Examples (when built/installed by this port) are under tools/libcfd-rsc/:
+    libcfd-quick-tunnel libcfd-h2-tunnel libcfd-named-tunnel
+    libcfd-origin-ws-tcp libcfd-axum-tunnel
