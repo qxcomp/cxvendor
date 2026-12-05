@@ -61,7 +61,7 @@ vcpkg_cmake_configure(
         "-DLIEF_EXTERNAL_SPAN_DIR=${_VCPKG_INSTALLED_DIR}/${TARGET_TRIPLET}/include/tcb"
 )
 
-vcpkg_cmake_install()
+vcpkg_cmake_install(DISABLE_PARALLEL)
 
 vcpkg_cmake_config_fixup(CONFIG_PATH "lib/cmake/LIEF")
 

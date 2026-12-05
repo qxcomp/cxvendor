@@ -22,7 +22,7 @@ vcpkg_cmake_configure(
     SOURCE_PATH "${SOURCE_PATH}"
     OPTIONS -DBUILD_TESTING=OFF
 )
-vcpkg_cmake_install()
+vcpkg_cmake_install(DISABLE_PARALLEL)
 
 # Upstream installs neither a CMake package config nor a pkg-config file.
 set(ROXML_PREFIX "${CURRENT_PACKAGES_DIR}")

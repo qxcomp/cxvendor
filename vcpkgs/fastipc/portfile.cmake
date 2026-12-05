@@ -67,6 +67,7 @@ if(VCPKG_TARGET_IS_OSX AND VCPKG_TARGET_ARCHITECTURE STREQUAL "x64")
         COMMAND
             "${ZIG_EXECUTABLE}"
             build
+            -j1
             --cache-dir "${_zig_cache_dir}"
             --prefix "${_zig_prefix}"
             -Dtarget=x86_64-macos
@@ -160,6 +161,7 @@ elseif(VCPKG_CMAKE_SYSTEM_NAME STREQUAL "Android")
         COMMAND
             "${ZIG_EXECUTABLE}"
             build
+            -j1
             --cache-dir "${_zig_cache_dir}"
             --prefix "${_zig_prefix}"
             --sysroot "${_android_sysroot}"
@@ -184,6 +186,7 @@ else()
         COMMAND
             "${ZIG_EXECUTABLE}"
             build
+            -j1
             --cache-dir "${_zig_cache_dir}"
             --prefix "${_zig_prefix}"
             -Doptimize=ReleaseFast

@@ -58,7 +58,7 @@ if(VCPKG_TARGET_IS_OSX)
         GOEXPERIMENT=jsonv2
         GOSUMDB=off
         GOPROXY=https://goproxy.cn,https://proxy.golang.org,direct
-        GOFLAGS=-mod=mod
+        "GOFLAGS=-mod=mod -p=1"
         GOCACHE=${_TANGIT_GO_BUILD_DIR}/go-cache
         GOMODCACHE=${_TANGIT_GO_MODCACHE}
     )

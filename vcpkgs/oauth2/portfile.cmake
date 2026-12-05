@@ -48,7 +48,7 @@ vcpkg_configure_make(
     AUTOCONFIG
     OPTIONS ${_OAUTH2_OPTIONS}
 )
-vcpkg_install_make()
+vcpkg_install_make(DISABLE_PARALLEL)
 
 # Upstream installs libtool archives that embed absolute build-tree paths.
 file(GLOB_RECURSE _OAUTH2_LIBTOOL_FILES "${CURRENT_PACKAGES_DIR}/lib/*.la")

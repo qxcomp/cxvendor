@@ -168,6 +168,7 @@ if(VCPKG_TARGET_IS_WINDOWS)
     list(APPEND _VLANG_ENV
         "VC_GIT=${_VLANG_VC_URL}"
         "TCC_GIT=${_VLANG_TCC_URL}"
+        "MAKEFLAGS=-j1"
     )
     vcpkg_execute_required_process(
         COMMAND "${CMAKE_COMMAND}" -E env ${_VLANG_ENV}
@@ -189,7 +190,7 @@ else()
     list(APPEND _VLANG_ENV "TMPDIR=${_VLANG_TMP}")
     vcpkg_execute_required_process(
         COMMAND "${CMAKE_COMMAND}" -E env ${_VLANG_ENV}
-            "${_VLANG_MAKE}" -f GNUmakefile "GIT=${_VLANG_GIT}" "CC=${_VLANG_CC}"
+            "${_VLANG_MAKE}" -j1 -f GNUmakefile "GIT=${_VLANG_GIT}" "CC=${_VLANG_CC}"
                 "VCREPO=${_VLANG_VC_URL}" "TCCREPO=${_VLANG_TCC_URL}"
                 "LEGACYREPO=${_VLANG_LEGACY_URL}"
         WORKING_DIRECTORY "${_VLANG_SRC}"

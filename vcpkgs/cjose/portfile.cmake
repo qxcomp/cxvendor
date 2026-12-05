@@ -39,7 +39,7 @@ vcpkg_cmake_configure(
     SOURCE_PATH "${SOURCE_PATH}"
     OPTIONS ${_CJOSE_OPTIONS}
 )
-vcpkg_cmake_install()
+vcpkg_cmake_install(DISABLE_PARALLEL)
 
 # Upstream installs its package config into lib/cmake/cjose. Move it to the
 # vcpkg-standard share/cjose together with the exported targets, the version

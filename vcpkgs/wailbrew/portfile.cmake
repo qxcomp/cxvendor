@@ -365,7 +365,7 @@ set(_WB_LDFLAGS "-w -s -X main.Version=${_WB_VERSION}")
 
 vcpkg_execute_required_process(
     COMMAND "${CMAKE_COMMAND}" -E env ${_WB_GO_ENV}
-        "${_WB_GO}" build -tags production -trimpath -buildvcs=false
+        "${_WB_GO}" build -p 1 -tags production -trimpath -buildvcs=false
         -ldflags=${_WB_LDFLAGS}
         -o "${_WB_BINARY}" .
     WORKING_DIRECTORY "${SOURCE_PATH}"

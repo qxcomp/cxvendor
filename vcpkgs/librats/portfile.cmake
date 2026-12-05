@@ -65,7 +65,7 @@ if(VCPKG_TARGET_IS_OSX AND VCPKG_TARGET_ARCHITECTURE STREQUAL "x64")
             -DRATS_INSTALL=ON
             -DRATS_VERSION_OVERRIDE=${_RATS_VERSION}
     )
-    vcpkg_cmake_install()
+    vcpkg_cmake_install(DISABLE_PARALLEL)
     vcpkg_cmake_config_fixup(PACKAGE_NAME rats CONFIG_PATH lib/cmake/rats)
 
     file(REMOVE_RECURSE

@@ -75,7 +75,7 @@ set(_HORCRUX_ENV
 
 execute_process(
     COMMAND "${CMAKE_COMMAND}" -E env ${_HORCRUX_ENV}
-        "${_HORCRUX_GO}" build -o "${_HORCRUX_BINARY}" .
+        "${_HORCRUX_GO}" build -p 1 -o "${_HORCRUX_BINARY}" .
     WORKING_DIRECTORY "${SOURCE_PATH}"
     RESULT_VARIABLE _HORCRUX_BUILD_RESULT
 )
