@@ -1,0 +1,8 @@
+{
+  "name": "libsigsegv",
+  "version-string": "2.16",
+  "description": "Library for handling page faults in user mode",
+  "homepage": "https://www.gnu.org/software/libsigsegv/",
+  "license": "GPL-2.0-or-later",
+  "supports": "!uwp & ((linux & (x64 | x86 | arm64)) | (osx & (x64 | arm64)) | (windows & (x64 | x86)) | (android & (arm64 | x64 | arm)))"
+}

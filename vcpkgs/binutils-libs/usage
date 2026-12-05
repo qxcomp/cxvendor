@@ -1,0 +1,31 @@
+binutils-libs installs GNU binutils libraries built from binutils 2.46.1:
+
+    include/libiberty.h, bfd.h, sframe.h, ...
+    lib/libiberty.a
+    lib/libbfd-2.46.1.so (or .dylib/.dll) + libbfd.so development link
+    lib/libsframe.so.3 + libsframe.so development link
+
+libiberty is intentionally static. BFD and libsframe are shared because this
+port was requested as a shared-library package.
+
+CMake example:
+
+    find_path(BFD_INCLUDE_DIR NAMES bfd.h REQUIRED)
+    find_library(BFD_LIBRARY NAMES bfd REQUIRED)
+    find_library(SFRAME_LIBRARY NAMES sframe REQUIRED)
+    find_library(Z_LIBRARY NAMES z REQUIRED)
+    find_library(IBERTY_LIBRARY NAMES iberty REQUIRED)
+    target_include_directories(main PRIVATE "${BFD_INCLUDE_DIR}")
+    target_link_libraries(main PRIVATE
+        "${BFD_LIBRARY}" "${SFRAME_LIBRARY}" "${Z_LIBRARY}"
+        "${IBERTY_LIBRARY}")
+
+Notes:
+- zlib compressed debug sections are supported; zstd support is intentionally
+  disabled (--without-zstd).
+- BFD has no stable ABI. The shared library name/SONAME is tied to binutils
+  2.46.1; upgrade binutils and all consumers together.
+- MSVC is not supported by upstream binutils/BFD; this port supports Windows
+  through the MinGW triplets only.
+- Android shared builds require a dynamic Android triplet (the stock Android
+  triplets are static).

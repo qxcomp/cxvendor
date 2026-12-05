@@ -1,0 +1,11 @@
+{
+  "name": "binutils-libs",
+  "version-string": "2.46.1",
+  "description": "GNU binutils libraries: static libiberty and shared BFD (with private shared libsframe)",
+  "homepage": "https://www.gnu.org/software/binutils/",
+  "license": "GPL-3.0-or-later AND LGPL-2.1-or-later",
+  "dependencies": [
+    "zlib"
+  ],
+  "supports": "!uwp & !static & ((linux & (x64 | x86 | arm64)) | (osx & (x64 | arm64)) | (windows & mingw & (x64 | x86)) | (android & (arm64 | x64 | arm)))"
+}
