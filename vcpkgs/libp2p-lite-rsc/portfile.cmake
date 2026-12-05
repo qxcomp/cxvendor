@@ -84,6 +84,15 @@ endforeach()
 file(RENAME "${_header}" "${_crate_dir}/libp2p-lite-rsc.h")
 file(RENAME "${_pc}" "${_crate_dir}/libp2p-lite-rsc.pc")
 
+# Version from vcpkg.json (${VERSION}); inject into Cargo.toml / .pc
+set(_pc_lite "${_crate_dir}/libp2p-lite-rsc.pc")
+file(READ "${_cargo_toml}" _content)
+string(REGEX REPLACE "\nversion = \"[^\"]*\"" "\nversion = \"${VERSION}\"" _content "${_content}")
+file(WRITE "${_cargo_toml}" "${_content}")
+file(READ "${_pc_lite}" _content)
+string(REGEX REPLACE "\nVersion:[^\n]*" "\nVersion: ${VERSION}" _content "${_content}")
+file(WRITE "${_pc_lite}" "${_content}")
+
 set(ENV{CARGO_HOME} "${_cargo_home}")
 set(ENV{CARGO_TARGET_DIR} "${_cargo_target_dir}")
 # dylib needs symbols + .rustc metadata; strip=symbols would break it.

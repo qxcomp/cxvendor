@@ -1,7 +1,6 @@
 {
   "name": "libp2p-lite-rsc",
-  "version-string": "0.1.0",
-  "port-version": 2,
+  "version-string": "0.57.1",
   "description": "Event-driven C API for the Rust libp2p crate without QUIC (libp2p-lite-rsc)",
   "homepage": "https://github.com/libp2p/rust-libp2p",
   "license": "MIT",
