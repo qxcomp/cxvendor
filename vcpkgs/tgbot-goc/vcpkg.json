@@ -1,0 +1,8 @@
+{
+  "name": "tgbot-goc",
+  "version-semver": "1.31.1",
+  "description": "C ABI for the Go go-telegram/bot Telegram Bot API library (c-shared)",
+  "homepage": "https://github.com/go-telegram/bot",
+  "license": "MIT",
+  "supports": "(linux | osx) & (x64 | arm64) & !static"
+}

@@ -1,0 +1,14 @@
+tgbot-goc provides a C ABI for github.com/go-telegram/bot (Go c-shared):
+
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(TGBOT_GOC REQUIRED IMPORTED_TARGET tgbot-goc)
+    target_link_libraries(main PRIVATE PkgConfig::TGBOT_GOC)
+
+Or link directly:
+    -ltgbot-goc
+
+Headers:
+    #include <tgbot-goc.h>
+
+The C API is interchangeable with teloxide-rsc (same tg_* symbols). The shared
+object embeds the Go runtime and must NOT be unloaded with dlclose().

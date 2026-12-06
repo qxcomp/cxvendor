@@ -1,0 +1,8 @@
+{
+  "name": "teloxide-rsc",
+  "version-semver": "0.17.0",
+  "description": "C ABI for the teloxide Telegram bot framework (rustls, no native-tls)",
+  "homepage": "https://github.com/teloxide/teloxide",
+  "license": "MIT",
+  "supports": "(linux | osx) & (x64 | arm64) & !static"
+}

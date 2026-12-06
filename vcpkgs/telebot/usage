@@ -1,0 +1,13 @@
+telebot provides the C Telegram Bot API library (shared library only):
+
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(TELEBOT REQUIRED IMPORTED_TARGET telebot)
+    target_link_libraries(main PRIVATE PkgConfig::TELEBOT)
+
+Or link directly:
+    -ltelebot
+
+Headers are installed under include/telebot:
+    #include <telebot/telebot.h>
+
+Transport is libcurl. Tests and host examples are not built by this port.

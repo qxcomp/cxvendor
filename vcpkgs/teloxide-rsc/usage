@@ -1,0 +1,16 @@
+teloxide-rsc provides a C ABI for the teloxide Telegram bot framework:
+
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(TELOXIDE_RSC REQUIRED IMPORTED_TARGET teloxide-rsc)
+    target_link_libraries(main PRIVATE PkgConfig::TELOXIDE_RSC)
+
+Or link directly:
+    -lteloxide-rsc
+
+Headers:
+    #include <teloxide-rsc.h>
+
+The C API is interchangeable with tgbot-goc (same tg_* symbols). A Rust ABI
+shared library is also installed as libteloxide-rsn (no C header).
+
+The library uses rustls and is built without native-tls.

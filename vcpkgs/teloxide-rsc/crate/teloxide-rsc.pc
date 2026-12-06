@@ -1,0 +1,12 @@
+prefix=/usr
+exec_prefix=${prefix}
+libdir=${exec_prefix}/lib
+includedir=${prefix}/include
+
+Name: teloxide-rsc
+Description: C ABI for the teloxide Telegram bot framework
+URL: https://github.com/teloxide/teloxide
+Version: 0.17.0
+Libs: -L${libdir} -lteloxide-rsc
+Libs.private: -lpthread -ldl -lm
+Cflags: -I${includedir}

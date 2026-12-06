@@ -1,0 +1,12 @@
+prefix=/usr
+exec_prefix=${prefix}
+libdir=${exec_prefix}/lib
+includedir=${prefix}/include
+
+Name: tgbot-goc
+Description: C ABI for the Go go-telegram/bot Telegram Bot API library
+URL: https://github.com/go-telegram/bot
+Version: 1.31.1
+Libs: -L${libdir} -ltgbot-goc
+Libs.private: -lpthread -ldl -lm
+Cflags: -I${includedir}
