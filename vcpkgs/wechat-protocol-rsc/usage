@@ -1,0 +1,48 @@
+wechat-protocol-rsc packages agent-wechat wechat-protocol (Rust) as shared
+libraries, following the repo's -rsc convention.
+
+Installed libraries:
+    libwechat-protocol-rsn   upstream wechat-protocol dylib (Rust ABI, no C header)
+    libwechat-protocol-rsc   comprehensive C ABI wrapper
+
+C ABI (libwechat-protocol-rsc), header <wechat-protocol-rsc.h>:
+    helpers      wp_version, wp_engine_name, wp_max_message_bytes,
+                 wp_client_message_id, wp_free_string, wp_last_error,
+                 wp_last_init_error
+    lifecycle    wp_client_new, wp_client_from_account, wp_client_free,
+                 wp_client_export_account, wp_client_account_status,
+                 wp_client_account_identity, wp_client_logout,
+                 wp_client_renew_session, wp_client_shutdown, wp_client_stop
+    push         wp_push_open, wp_push_poll, wp_push_heartbeat,
+                 wp_push_sync, wp_push_close
+    QR login     wp_login_start, wp_login_start_json, wp_login_poll,
+                 wp_login_complete, wp_login_refresh, wp_login_qr_svg
+    operations   wp_call(client, method, args_json) -> JSON
+
+wp_call covers sync/heartbeat, contacts/rooms/groups, media config, avatars,
+voice/app-attach download, recall/read receipts, contact sync, text/share/quote/
+contact-card/location/app-msg send, file/image/video/voice send, file reservation,
+contact/OpenIM requests, groups and stickers. Binary inputs are base64; binary
+outputs are {"bytes_b64":"..."}. Struct arguments/results use upstream serde
+JSON. The voice/video calls module is not wrapped.
+
+All returned char* are heap strings to be freed with wp_free_string().
+
+pkg-config:
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(WECHAT_PROTOCOL_RSC REQUIRED IMPORTED_TARGET wechat-protocol-rsc)
+    target_link_libraries(main PRIVATE PkgConfig::WECHAT_PROTOCOL_RSC)
+
+Or link directly:
+    -lwechat-protocol-rsc   (C wrapper)
+    -lwechat-protocol-rsn   (Rust dylib)
+
+vcpkg features:
+    pure-rust-crypto (default)  pure-Rust crypto backend, no vendored OpenSSL
+    openssl-crypto              vendored OpenSSL (needs C toolchain, perl, make)
+    voice-silk                  SILK voice codec support (needs C toolchain)
+
+The port always enables at least one crypto backend; if no crypto feature is
+selected it falls back to pure-rust-crypto.
+
+Note: SHA512 is placeholder 0 until first vcpkg install reports the real hash.

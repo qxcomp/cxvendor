@@ -1,0 +1,16 @@
+bald provides the Bald linker executables (built without LTO, no LLVM dependency).
+
+Installed tools:
+    tools/bald/bald        all-format linker (ELF/Mach-O/PE/COFF/WebAssembly)
+    tools/bald/bald-elf    ELF-only linker
+    tools/bald/bald-macho  Mach-O-only linker
+    tools/bald/bald-pe     PE/COFF-only linker
+    tools/bald/bald-wasm   WebAssembly-only linker
+
+Usage (example):
+    clang --ld-path=${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/tools/bald/bald ...
+
+Notes:
+    - Built with --no-default-features to avoid the LLVM LTO SDK dependency.
+    - Source is pinned to v1.0.1; SHA512 is placeholder 0 until first vcpkg
+      install reports the real hash.

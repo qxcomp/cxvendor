@@ -1,0 +1,8 @@
+{
+  "name": "bald",
+  "version": "1.0.1",
+  "description": "A very fast linker for ELF, Mach-O, PE/COFF, and WebAssembly",
+  "homepage": "https://github.com/kevinheavey/bald",
+  "license": "MIT",
+  "supports": "(linux | osx) & (x64 | arm64) & !static"
+}

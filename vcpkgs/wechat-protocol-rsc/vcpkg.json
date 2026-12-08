@@ -1,0 +1,23 @@
+{
+  "name": "wechat-protocol-rsc",
+  "version-semver": "3.10.0",
+  "description": "C ABI wrapper + Rust dylib packaging for agent-wechat wechat-protocol (native WeChat protocol)",
+  "homepage": "https://github.com/thisnick/agent-wechat",
+  "license": "MIT",
+  "dependencies": [],
+  "default-features": [
+    "pure-rust-crypto"
+  ],
+  "features": {
+    "pure-rust-crypto": {
+      "description": "Use pure-Rust crypto backend (no vendored OpenSSL/perl/make)"
+    },
+    "openssl-crypto": {
+      "description": "Use vendored OpenSSL crypto backend (requires C toolchain, perl, make)"
+    },
+    "voice-silk": {
+      "description": "Enable SILK voice codec support (requires C toolchain)"
+    }
+  },
+  "supports": "(linux | osx) & (x64 | arm64) & !static"
+}
