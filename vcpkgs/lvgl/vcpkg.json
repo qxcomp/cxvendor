@@ -1,0 +1,130 @@
+{
+  "name": "lvgl",
+  "version": "9.6.1",
+  "description": "Light and Versatile Graphics Library",
+  "homepage": "https://github.com/lvgl/lvgl",
+  "license": "MIT",
+  "supports": "!uwp",
+  "dependencies": [
+    { "name": "vcpkg-cmake", "host": true },
+    { "name": "vcpkg-cmake-config", "host": true }
+  ],
+  "default-features": [
+    "pthread"
+  ],
+  "features": {
+    "gl": {
+      "description": "OpenGL / OpenGLES / GLFW support (all desktop platforms)",
+      "dependencies": [ "glfw3", "opengl" ]
+    },
+    "3d": {
+      "description": "3D / GLTF / vector graphics support"
+    },
+    "pthread": {
+      "description": "Use POSIX threads OS backend (LV_USE_OS=LV_OS_PTHREAD)",
+      "supports": "!windows"
+    },
+    "sdl2": {
+      "description": "SDL2 display driver (all desktop platforms)",
+      "dependencies": [ "sdl2" ]
+    },
+    "x11": {
+      "description": "X11 display driver (Linux/BSD; not Windows)",
+      "dependencies": [ "libx11" ]
+    },
+    "drm": {
+      "description": "DRM/KMS display driver (Linux only)",
+      "dependencies": [ "libdrm" ]
+    },
+    "wayland": {
+      "description": "Wayland display driver (Linux only)",
+      "dependencies": [ "wayland", "wayland-protocols", "libxkbcommon" ]
+    },
+    "fbdev": {
+      "description": "Linux framebuffer driver (Linux only)"
+    },
+    "evdev": {
+      "description": "Linux evdev input driver (Linux only)"
+    },
+    "libinput": {
+      "description": "libinput input driver (Linux only)",
+      "dependencies": [ "libinput" ]
+    },
+    "png": {
+      "description": "PNG decoder",
+      "dependencies": [ "libpng" ]
+    },
+    "jpeg": {
+      "description": "JPEG decoder",
+      "dependencies": [ "libjpeg-turbo" ]
+    },
+    "webp": {
+      "description": "WebP decoder",
+      "dependencies": [ "libwebp" ]
+    },
+    "freetype": {
+      "description": "FreeType font backend",
+      "dependencies": [ "freetype" ]
+    },
+    "rlottie": {
+      "description": "Lottie animation support",
+      "dependencies": [ "rlottie" ]
+    },
+    "gstreamer": {
+      "description": "GStreamer media backend",
+      "dependencies": [ "gstreamer" ]
+    },
+    "ffmpeg": {
+      "description": "FFmpeg media backend",
+      "dependencies": [ "ffmpeg" ]
+    },
+    "demos": {
+      "description": "Build LVGL demos"
+    },
+    "private-api": {
+      "description": "Install private headers (src/**/*.h -> include/lvgl_private)"
+    },
+    "examples": {
+      "description": "Build LVGL examples"
+    },
+    "ime-pinyin": {
+      "description": "Pinyin input method"
+    },
+    "file-explorer": {
+      "description": "File explorer widget"
+    },
+    "cjk": {
+      "description": "SourceHanSansSC 14/16 CJK fonts"
+    },
+    "default-cjk-font": {
+      "description": "Set the default LVGL font to SourceHanSansSC 16 CJK (requires 'cjk')"
+    },
+    "bidi": {
+      "description": "Bidirectional text support"
+    },
+    "arabic": {
+      "description": "Arabic/Persian character shaping"
+    },
+    "font-compressed": {
+      "description": "Compressed font support and large font format"
+    },
+    "tiny-ttf": {
+      "description": "TinyTTF font backend"
+    },
+    "imgfont": {
+      "description": "Image font support"
+    },
+    "qrcode": {
+      "description": "QR code support"
+    },
+    "barcode": {
+      "description": "Barcode support"
+    },
+    "gif": {
+      "description": "GIF support"
+    },
+    "bmp": {
+      "description": "BMP decoder"
+    }
+  }
+}

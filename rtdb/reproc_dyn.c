@@ -461,3 +461,13 @@ void *reproc_free(void *ptr) {
     }
     return fn(ptr);
 }
+
+/* 读取目标库的 extern const int 数据符号（如 REPROC_ETIMEDOUT）。
+   不引用符号本身，因此链接期不依赖 libreproc。 */
+int reproc_dyn_const(const char *name) {
+    if (!name || !reproc_libok()) {
+        return 0;
+    }
+    const int *value = (const int *) reproc_get_sym(reproc_lib, name);
+    return value ? *value : 0;
+}

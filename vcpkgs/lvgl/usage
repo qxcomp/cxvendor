@@ -1,0 +1,5 @@
+find_package(lvgl CONFIG REQUIRED)
+target_link_libraries(main PRIVATE lvgl::lvgl)
+
+# or with pkg-config:
+# pkg-config --cflags --libs lvgl
