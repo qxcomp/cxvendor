@@ -24,6 +24,10 @@ vcpkg_replace_string("${_lv_conf}"
     "#if 0 /* Set this to \"1\" to enable content */"
     "#if 1 /* Set this to \"1\" to enable content */"
 )
+vcpkg_replace_string("${_lv_conf}" "#define LV_DRAW_THREAD_STACK_SIZE 8192" "#define LV_DRAW_THREAD_STACK_SIZE (32 * 1024)")
+vcpkg_replace_string("${_lv_conf}" "#define LV_USE_STDLIB_MALLOC LV_STDLIB_BUILTIN" "#define LV_USE_STDLIB_MALLOC LV_STDLIB_CLIB")
+vcpkg_replace_string("${_lv_conf}" "#define LV_USE_STDLIB_STRING LV_STDLIB_BUILTIN" "#define LV_USE_STDLIB_STRING LV_STDLIB_CLIB")
+vcpkg_replace_string("${_lv_conf}" "#define LV_USE_STDLIB_SPRINTF LV_STDLIB_BUILTIN" "#define LV_USE_STDLIB_SPRINTF LV_STDLIB_CLIB")
 
 # feature -> LVGL macro
 if("gl" IN_LIST FEATURES)
@@ -78,8 +82,10 @@ endif()
 if("webp" IN_LIST FEATURES)
     vcpkg_replace_string("${_lv_conf}" "#define LV_USE_LIBWEBP 0" "#define LV_USE_LIBWEBP 1")
 endif()
+set(_cfg_freetype OFF)
 if("freetype" IN_LIST FEATURES)
     vcpkg_replace_string("${_lv_conf}" "#define LV_USE_FREETYPE 0" "#define LV_USE_FREETYPE 1")
+    set(_cfg_freetype ON)
 endif()
 if("rlottie" IN_LIST FEATURES)
     vcpkg_replace_string("${_lv_conf}" "#define LV_USE_RLOTTIE 0" "#define LV_USE_RLOTTIE 1")
@@ -158,6 +164,7 @@ vcpkg_cmake_configure(
         -DCONFIG_LV_BUILD_DEMOS=${_build_demos}
         -DCONFIG_LV_BUILD_EXAMPLES=${_build_examples}
         -DCONFIG_LV_USE_PRIVATE_API=${_cfg_private_api}
+        -DCONFIG_LV_USE_FREETYPE=${_cfg_freetype}
         -DCONFIG_LV_USE_SDL=${_cfg_sdl}
 )
 vcpkg_cmake_install()
