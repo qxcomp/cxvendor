@@ -24,7 +24,12 @@ vcpkg_replace_string("${_lv_conf}"
     "#if 0 /* Set this to \"1\" to enable content */"
     "#if 1 /* Set this to \"1\" to enable content */"
 )
-vcpkg_replace_string("${_lv_conf}" "#define LV_DRAW_THREAD_STACK_SIZE 8192" "#define LV_DRAW_THREAD_STACK_SIZE (32 * 1024)")
+vcpkg_replace_string("${_lv_conf}" "#define LV_DRAW_THREAD_STACK_SIZE 8192" "#define LV_DRAW_THREAD_STACK_SIZE (512 * 1024)")
+vcpkg_replace_string("${_lv_conf}" "#define LV_FONT_FMT_TXT_LARGE 0" "#define LV_FONT_FMT_TXT_LARGE 1")
+vcpkg_replace_string("${_lv_conf}" "#define LV_USE_FLOAT 0" "#define LV_USE_FLOAT 1")
+vcpkg_replace_string("${_lv_conf}" "#define LV_USE_MATRIX 0" "#define LV_USE_MATRIX 1")
+#vcpkg_replace_string("${_lv_conf}" "#define LV_USE_VECTOR_GRAPHIC 0" "#define LV_USE_VECTOR_GRAPHIC 1")
+#vcpkg_replace_string("${_lv_conf}" "#define LV_USE_THORVG 0" "#define LV_USE_THORVG 1")
 vcpkg_replace_string("${_lv_conf}" "#define LV_USE_STDLIB_MALLOC LV_STDLIB_BUILTIN" "#define LV_USE_STDLIB_MALLOC LV_STDLIB_CLIB")
 vcpkg_replace_string("${_lv_conf}" "#define LV_USE_STDLIB_STRING LV_STDLIB_BUILTIN" "#define LV_USE_STDLIB_STRING LV_STDLIB_CLIB")
 vcpkg_replace_string("${_lv_conf}" "#define LV_USE_STDLIB_SPRINTF LV_STDLIB_BUILTIN" "#define LV_USE_STDLIB_SPRINTF LV_STDLIB_CLIB")
