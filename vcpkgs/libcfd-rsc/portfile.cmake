@@ -54,7 +54,11 @@ else()
     message(FATAL_ERROR "Unsupported platform for libcfd-rsc")
 endif()
 
-set(_cargo_home "${CURRENT_BUILDTREES_DIR}/${TARGET_TRIPLET}-cargo-home")
+set(_cargo_home "$ENV{CARGO_HOME}")
+if("${_cargo_home}" STREQUAL "")
+    # Share registry cache across triplets/builds; do not delete it per build.
+    set(_cargo_home "${CURRENT_BUILDTREES_DIR}/cargo-home")
+endif()
 set(_cargo_target_dir "${CURRENT_BUILDTREES_DIR}/${TARGET_TRIPLET}-cargo-target")
 set(_cargo_target_capi "${CURRENT_BUILDTREES_DIR}/${TARGET_TRIPLET}-cargo-target-capi")
 set(_capi_dir "${CURRENT_BUILDTREES_DIR}/${TARGET_TRIPLET}-capi")
@@ -62,8 +66,11 @@ set(_capi_dir "${CURRENT_BUILDTREES_DIR}/${TARGET_TRIPLET}-capi")
 set(_cargo_home_backup "$ENV{CARGO_HOME}")
 set(_cargo_target_backup "$ENV{CARGO_TARGET_DIR}")
 
-file(REMOVE_RECURSE "${_cargo_home}" "${_cargo_target_dir}" "${_cargo_target_capi}" "${_capi_dir}")
+file(REMOVE_RECURSE "${_cargo_target_dir}" "${_cargo_target_capi}" "${_capi_dir}")
 file(MAKE_DIRECTORY "${_cargo_home}")
+if(NOT EXISTS "${_cargo_home}/registry")
+    message(STATUS "libcfd-rsc: no Cargo registry cache found at ${_cargo_home}; first build will update crates.io index and download crates. Reuse cache by setting CARGO_HOME=/path/to/cargo-home before vcpkg install.")
+endif()
 
 set(ENV{CARGO_HOME} "${_cargo_home}")
 # dylib needs symbols + .rustc metadata; strip=symbols would break it.
@@ -78,8 +85,10 @@ else()
 endif()
 
 # Prepare wrapper crate; rewrite path dep to extracted upstream source.
+# Reuse upstream lock so wrapper/upstream resolve identical dependency versions.
 file(COPY "${CMAKE_CURRENT_LIST_DIR}/crate" DESTINATION "${CURRENT_BUILDTREES_DIR}")
 file(RENAME "${CURRENT_BUILDTREES_DIR}/crate" "${_capi_dir}")
+file(COPY_FILE "${SOURCE_PATH}/Cargo.lock" "${_capi_dir}/Cargo.lock")
 set(_capi_toml "${_capi_dir}/Cargo.toml")
 file(READ "${_capi_toml}" _capi_toml_content)
 string(REPLACE "path = \"../libcfd/crates/libcfd\"" "path = \"${SOURCE_PATH}/crates/libcfd\"" _capi_toml_content "${_capi_toml_content}")
@@ -89,7 +98,7 @@ file(WRITE "${_capi_toml}" "${_capi_toml_content}")
 set(ENV{CARGO_TARGET_DIR} "${_cargo_target_capi}")
 message(STATUS "Building libcfd-rsc wrapper cdylib for ${_rust_target}")
 vcpkg_execute_required_process(
-    COMMAND "${CARGO_EXECUTABLE}" build -j1 --release --target "${_rust_target}" --manifest-path "${_capi_toml}"
+    COMMAND "${CARGO_EXECUTABLE}" build -j1 --release --locked --target "${_rust_target}" --manifest-path "${_capi_toml}"
     WORKING_DIRECTORY "${_capi_dir}"
     LOGNAME "build-libcfd-rsc-cdylib-${TARGET_TRIPLET}"
 )

@@ -13,8 +13,10 @@
  *   Most calls return struct cfd_result by value.  code == CFD_OK means
  *   success.  CFD_ERR, CFD_EINVAL and CFD_EPANIC report failure.
  *
- *   On success, data is either NULL (len == 0) or a NUL-terminated string
- *   owned by the library; len includes the terminating NUL.
+ *   On success, data is either NULL (len == 0) or bytes owned by the library.
+ *   For string results the bytes are NUL-terminated and len includes the
+ *   terminating NUL.  For binary results (e.g. cfd_tunnel_secret()) data is
+ *   raw bytes with no NUL terminator and len is the byte count.
  *   On failure, errmsg may be a NUL-terminated message owned by the library.
  *   Release both with cfd_free_result(); never free them individually.
  *
@@ -28,11 +30,12 @@
  *   inside a Tokio runtime (including a libcfd origin callback); they detect
  *   this and return CFD_ERR.
  *
- *   Origin callbacks are invoked on Tokio worker threads.  They must not
- *   block: do the work elsewhere and answer through the responder.  Callbacks
- *   may run concurrently, so userdata and anything they touch must be
- *   thread-safe.  A callback must not throw a C++ exception or otherwise
- *   unwind across the C ABI.
+ *   Buffered origin callbacks are invoked on Tokio worker threads and must not
+ *   block: do the work elsewhere and answer through the responder.  Streaming
+ *   origin callbacks (*_stream) are invoked on a dedicated worker thread and
+ *   may block while reading the request body.  Callbacks may run concurrently,
+ *   so userdata and anything they touch must be thread-safe.  A callback must
+ *   not throw a C++ exception or otherwise unwind across the C ABI.
  *   cfd_stop_fire() may be called from any thread.
  *
  * Ownership of userdata
@@ -40,17 +43,18 @@
  *   thread-safety are the caller's responsibility; they must stay valid while
  *   the associated origin/connector can invoke callbacks.  Do not mutate an
  *   origin while a cfd_run() using it is active.
- *   configure_socket_userdata for cfd_quick_tunnel_create_ex() is used only
- *   during that call; for cfd_connector_new_ex() it must remain valid while
- *   the connector may open sockets.
+ *   configure_socket/configure_socket_userdata in options must remain valid
+ *   while the connector/tunnel creation may open sockets or run.
  *
  * Request body
- *   Buffered HTTP handlers (cfd_origin_new): the request body is read
- *   completely before the C callback runs, with a hard limit of 64 MiB.  A
- *   larger body fails the request without invoking the callback.  The body and
- *   all request strings are valid only for the duration of the callback.
+ *   Buffered handlers (cfd_origin_new / cfd_origin_set_websocket /
+ *   cfd_origin_set_tcp): the request body is read completely before the C
+ *   callback runs, with a hard limit of 64 MiB.  A larger body fails the
+ *   request without invoking the callback.  The body and all request strings
+ *   are valid only for the duration of the callback.
  *
- *   Streaming HTTP handlers (cfd_origin_new_http_stream): the callback
+ *   Streaming handlers (cfd_origin_new_http_stream /
+ *   cfd_origin_set_websocket_stream / cfd_origin_set_tcp_stream): the callback
  *   receives request metadata and a cfd_body_reader instead of buffered bytes.
  *   The callback may block while reading the body; the library invokes it on a
  *   worker thread.  The body reader may be read during the callback or moved
@@ -223,6 +227,8 @@ typedef void (*cfd_on_remote_configuration)(void *userdata,
 typedef struct cfd_quick_tunnel_options {
     const char *service_url;
     uint64_t    http_timeout_ms;
+    cfd_configure_socket configure_socket; /* NULL: no hook */
+    void                *configure_socket_userdata;
 } cfd_quick_tunnel_options;
 
 /*
@@ -256,6 +262,7 @@ typedef int (*cfd_configure_socket)(void *userdata, const cfd_socket_info *socke
  *   grace_period_ms        0: 30000 ms
  *   maximum_quic_failures  0: 5; 1..255: explicit
  *   callbacks              NULL
+ *   configure_socket       NULL (no hook)
  *
  * ca_cert_pem and configuration_json point to byte buffers of the given
  * length and are copied before this struct is forgotten.
@@ -277,6 +284,8 @@ typedef struct cfd_edge_options {
     void                     *on_connected_userdata;
     cfd_on_remote_configuration on_remote_configuration;
     void                     *on_remote_configuration_userdata;
+    cfd_configure_socket configure_socket; /* NULL: no hook */
+    void                *configure_socket_userdata;
 } cfd_edge_options;
 
 /* ----------------------------------------------------------------------- */
@@ -285,6 +294,9 @@ typedef struct cfd_edge_options {
 
 /* Borrowed thread-local error message; NULL if the last call succeeded. */
 const char *cfd_last_error(void);
+
+/* Library version string (static, never freed). */
+const char *cfd_version(void);
 
 /* Frees errmsg and data in *result and zeroes the struct.  NULL is allowed.
  * Call it at most once per result. */
@@ -302,15 +314,6 @@ void cfd_free_result(cfd_result *result);
 cfd_result cfd_quick_tunnel_create(const cfd_quick_tunnel_options *options,
                                    cfd_tunnel **out);
 
-/*
- * Like cfd_quick_tunnel_create(), but installs a configure_socket callback
- * for the quick-tunnel API request socket.  configure_socket may be NULL.
- */
-cfd_result cfd_quick_tunnel_create_ex(const cfd_quick_tunnel_options *options,
-                                      cfd_configure_socket configure_socket,
-                                      void *configure_socket_userdata,
-                                      cfd_tunnel **out);
-
 /* Loads cloudflared credentials.  Does not block on the network. */
 cfd_result cfd_named_tunnel_from_file(const char *path, cfd_tunnel **out);
 
@@ -319,11 +322,30 @@ cfd_result cfd_named_tunnel_from_token(const char *token, cfd_tunnel **out);
 
 void cfd_tunnel_free(cfd_tunnel *tunnel);
 
+/* Imports a tunnel from libcfd JSON (Tunnel serde format). */
+cfd_result cfd_tunnel_from_json(const char *json, cfd_tunnel **out);
+
+/* Exports tunnel as libcfd JSON. Contains secrets; handle as sensitive data. */
+cfd_result cfd_tunnel_to_json(const cfd_tunnel *tunnel);
+
 /*
  * Quick tunnels: data is the public https://<name>.trycloudflare.com URL.
  * Named tunnels have no public URL: success with data == NULL, len == 0.
  */
 cfd_result cfd_tunnel_url(const cfd_tunnel *tunnel);
+
+/* CFD_TUNNEL_QUICK / CFD_TUNNEL_NAMED. */
+cfd_result cfd_tunnel_kind(const cfd_tunnel *tunnel, int32_t *out_kind);
+
+/* Quick tunnel fields; named tunnels return success with data == NULL. */
+cfd_result cfd_tunnel_name(const cfd_tunnel *tunnel);
+cfd_result cfd_tunnel_hostname(const cfd_tunnel *tunnel);
+
+/* Named tunnel endpoint; quick tunnels return success with data == NULL. */
+cfd_result cfd_tunnel_endpoint(const cfd_tunnel *tunnel);
+
+/* Registration secret bytes in result.data/len (no NUL). Sensitive. */
+cfd_result cfd_tunnel_secret(const cfd_tunnel *tunnel);
 
 /* The tunnel id (UUID string). */
 cfd_result cfd_tunnel_identifier(const cfd_tunnel *tunnel);
@@ -347,9 +369,15 @@ cfd_result cfd_origin_new_http_stream(cfd_http_handler_stream http, void *userda
 cfd_result cfd_origin_set_websocket(cfd_origin *origin,
                                     cfd_ws_handler ws, void *userdata);
 
+cfd_result cfd_origin_set_websocket_stream(cfd_origin *origin,
+                                           cfd_ws_handler_stream ws, void *userdata);
+
 /* Adds (or, with tcp == NULL, removes) the raw TCP handler. */
 cfd_result cfd_origin_set_tcp(cfd_origin *origin,
                               cfd_tcp_handler tcp, void *userdata);
+
+cfd_result cfd_origin_set_tcp_stream(cfd_origin *origin,
+                                     cfd_tcp_handler_stream tcp, void *userdata);
 
 void cfd_origin_free(cfd_origin *origin);
 
@@ -360,16 +388,6 @@ void cfd_origin_free(cfd_origin *origin);
 /* Creates a connector from options (NULL means all defaults). */
 cfd_result cfd_connector_new(const cfd_edge_options *options,
                              cfd_connector **out);
-
-/*
- * Like cfd_connector_new(), but installs a configure_socket callback for
- * sockets opened for edge discovery and edge connections.
- * configure_socket may be NULL.
- */
-cfd_result cfd_connector_new_ex(const cfd_edge_options *options,
-                                cfd_configure_socket configure_socket,
-                                void *configure_socket_userdata,
-                                cfd_connector **out);
 
 void cfd_connector_free(cfd_connector *connector);
 
@@ -409,6 +427,8 @@ typedef void (*cfd_response_body_close)(void *userdata);
 /*
  * Sends an HTTP response whose body is pulled by callback.
  * Consumes responder. content_length is UINT64_MAX when unknown.
+ * content_length is currently ignored by this wrapper (libcfd 0.4.1 Body has
+ * no size-hint setter); it is reserved for forward compatibility.
  */
 void cfd_http_respond_stream(cfd_http_responder *responder,
                              int status,
@@ -418,7 +438,10 @@ void cfd_http_respond_stream(cfd_http_responder *responder,
                              void *userdata,
                              uint64_t content_length);
 
-/* Reads up to cap bytes into buf.  On success sets *out_n (0 means EOF). */
+/*
+ * Reads up to cap bytes into buf.  On success sets *out_n (0 means EOF) and
+ * returns CFD_OK.  On failure returns CFD_ERR and sets cfd_last_error().
+ */
 int64_t cfd_body_reader_read(cfd_body_reader *reader, uint8_t *buf, size_t cap, size_t *out_n);
 void cfd_body_reader_free(cfd_body_reader *reader);
 
