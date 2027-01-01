@@ -12,5 +12,5 @@ Headers:
 
 Rust ABI shared library is also installed as libcfd-rsn (no C header).
 Examples (when built/installed by this port) are under tools/libcfd-rsc/:
-    libcfd-quick-tunnel libcfd-h2-tunnel libcfd-named-tunnel
-    libcfd-origin-ws-tcp libcfd-axum-tunnel
+    libcfd-quick-tunnel libcfd-named-tunnel libcfd-websocket-echo
+    libcfd-tcp-forward libcfd-axum-router

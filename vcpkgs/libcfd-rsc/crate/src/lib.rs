@@ -13,7 +13,7 @@
 
 use std::cell::RefCell;
 use std::ffi::{c_char, c_void, CStr, CString, OsStr};
-use std::os::fd::FromRawFd;
+use std::os::fd::{AsFd, AsRawFd, FromRawFd};
 use std::os::unix::ffi::OsStrExt;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::Path;
@@ -25,8 +25,9 @@ use futures_util::io::AsyncReadExt;
 use http::{HeaderMap, HeaderName, HeaderValue, StatusCode};
 use libcfd::{
     websocket_accept, Body, EdgeConnector, EdgeOptions, HttpOrigin, HttpResponder, NamedTunnel,
-    Origin, QuickTunnelOptions, RemoteConfiguration, Request, Response, Stream, StreamOrigin,
-    TcpResponder, Transport, Tunnel, WebSocketConnection, WebSocketResponder,
+    Origin, QuickTunnelOptions, RemoteConfiguration, Request, Response, SocketKind, SocketPurpose,
+    Stream, StreamOrigin, TcpResponder, Transport, Tunnel, WebSocketConnection,
+    WebSocketResponder,
 };
 use tokio::sync::watch;
 use tokio_util::compat::TokioAsyncReadCompatExt;
@@ -39,6 +40,14 @@ pub const CFD_EPANIC: i64 = -3;
 const CFD_TRANSPORT_AUTO: i32 = 0;
 const CFD_TRANSPORT_QUIC: i32 = 1;
 const CFD_TRANSPORT_H2: i32 = 2;
+
+const CFD_SOCKET_TCP: i32 = 0;
+const CFD_SOCKET_UDP: i32 = 1;
+
+const CFD_SOCKET_PURPOSE_EDGE: i32 = 0;
+const CFD_SOCKET_PURPOSE_EDGE_DISCOVERY: i32 = 1;
+const CFD_SOCKET_PURPOSE_QUICK_TUNNEL_API: i32 = 2;
+const CFD_SOCKET_PURPOSE_UNKNOWN: i32 = -1
 
 const MAX_BODY_BYTES: usize = 64 * 1024 * 1024;
 
@@ -117,12 +126,22 @@ pub struct CfdEdgeOptions {
     pub on_remote_configuration_userdata: *mut c_void,
 }
 
+/// Must stay layout-compatible with `struct cfd_socket_info` in `libcfd-rsc.h`.
+#[repr(C)]
+pub struct CfdSocketInfo {
+    pub kind: i32,
+    pub purpose: i32,
+    pub peer: *const c_char,
+    pub fd: i32,
+}
+
 type HttpHandler = extern "C" fn(*mut c_void, *const CfdHttpRequest, *mut CfdHttpResponder);
 type WsHandler = extern "C" fn(*mut c_void, *const CfdHttpRequest, *mut CfdWsResponder);
 type TcpHandler = extern "C" fn(*mut c_void, *const CfdHttpRequest, *mut CfdTcpResponder);
 type ConnectedHandler = extern "C" fn(*mut c_void);
 type RemoteConfigHandler =
     extern "C" fn(*mut c_void, i32, *const *const c_char, *const *const c_char, usize);
+type ConfigureSocketHandler = extern "C" fn(*mut c_void, *const CfdSocketInfo) -> i32;
 
 pub struct CfdTunnel {
     inner: Tunnel,
@@ -516,7 +535,7 @@ unsafe fn edge_options_from_c(options: *const CfdEdgeOptions) -> Result<EdgeOpti
             return Err(());
         }
     } else if options.ca_cert_pem_len != 0 {
-        edge.ca_cert_pem = Some(
+        edge.ca_certificate_pem = Some(
             unsafe {
                 std::slice::from_raw_parts(options.ca_cert_pem, options.ca_cert_pem_len)
             }
@@ -603,6 +622,42 @@ unsafe fn edge_options_from_c(options: *const CfdEdgeOptions) -> Result<EdgeOpti
     Ok(edge)
 }
 
+fn configure_socket_from_c(
+    handler: Option<ConfigureSocketHandler>,
+    userdata: *mut c_void,
+) -> Option<libcfd::ConfigureSocket> {
+    let handler = handler?;
+    let userdata = userdata as usize;
+    Some(Arc::new(move |socket| {
+        let kind = match socket.kind() {
+            SocketKind::Tcp => CFD_SOCKET_TCP,
+            SocketKind::Udp => CFD_SOCKET_UDP,
+        };
+        let purpose = match socket.purpose() {
+            SocketPurpose::Edge => CFD_SOCKET_PURPOSE_EDGE,
+            SocketPurpose::EdgeDiscovery => CFD_SOCKET_PURPOSE_EDGE_DISCOVERY,
+            SocketPurpose::QuickTunnelApi => CFD_SOCKET_PURPOSE_QUICK_TUNNEL_API,
+            _ => CFD_SOCKET_PURPOSE_UNKNOWN,
+        };
+        let peer = cstring_lossy(&socket.peer().to_string());
+        let info = CfdSocketInfo {
+            kind,
+            purpose,
+            peer: peer.as_ptr(),
+            fd: socket.as_fd().as_raw_fd(),
+        };
+        let rc = unsafe { handler(userdata as *mut c_void, &info) };
+        if rc == 0 {
+            Ok(())
+        } else {
+            Err(std::io::Error::new(
+                std::io::ErrorKind::Other,
+                format!("cfd_configure_socket callback returned {rc}"),
+            ))
+        }
+    }))
+}
+
 async fn wait_stop(mut receiver: watch::Receiver<bool>) {
     if *receiver.borrow() {
         return;
@@ -653,7 +708,17 @@ pub unsafe extern "C" fn cfd_quick_tunnel_create(
     options: *const CfdQuickTunnelOptions,
     out: *mut *mut CfdTunnel,
 ) -> CfdResult {
-    guard("cfd_quick_tunnel_create", || {
+    unsafe { cfd_quick_tunnel_create_ex(options, None, ptr::null_mut(), out) }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn cfd_quick_tunnel_create_ex(
+    options: *const CfdQuickTunnelOptions,
+    configure_socket: Option<ConfigureSocketHandler>,
+    configure_socket_userdata: *mut c_void,
+    out: *mut *mut CfdTunnel,
+) -> CfdResult {
+    guard("cfd_quick_tunnel_create_ex", || {
         if out.is_null() {
             return einval();
         }
@@ -663,7 +728,7 @@ pub unsafe extern "C" fn cfd_quick_tunnel_create(
         if tokio::runtime::Handle::try_current().is_ok() {
             return fail(
                 CFD_ERR,
-                "cfd_quick_tunnel_create: must not be called from a Tokio runtime".to_owned(),
+                "cfd_quick_tunnel_create_ex: must not be called from a Tokio runtime".to_owned(),
             );
         }
 
@@ -683,6 +748,7 @@ pub unsafe extern "C" fn cfd_quick_tunnel_create(
                 quick.http_timeout = Duration::from_millis(options.http_timeout_ms);
             }
         }
+        quick.configure_socket = configure_socket_from_c(configure_socket, configure_socket_userdata);
 
         match RT.block_on(libcfd::create_quick_tunnel(&quick)) {
             Ok(tunnel) => {
@@ -695,7 +761,7 @@ pub unsafe extern "C" fn cfd_quick_tunnel_create(
             }
             Err(error) => fail(
                 CFD_ERR,
-                format!("cfd_quick_tunnel_create: {error}"),
+                format!("cfd_quick_tunnel_create_ex: {error}"),
             ),
         }
     })
@@ -885,17 +951,28 @@ pub unsafe extern "C" fn cfd_connector_new(
     options: *const CfdEdgeOptions,
     out: *mut *mut CfdConnector,
 ) -> CfdResult {
-    guard("cfd_connector_new", || {
+    unsafe { cfd_connector_new_ex(options, None, ptr::null_mut(), out) }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn cfd_connector_new_ex(
+    options: *const CfdEdgeOptions,
+    configure_socket: Option<ConfigureSocketHandler>,
+    configure_socket_userdata: *mut c_void,
+    out: *mut *mut CfdConnector,
+) -> CfdResult {
+    guard("cfd_connector_new_ex", || {
         if out.is_null() {
             return einval();
         }
         unsafe {
             *out = ptr::null_mut();
         }
-        let options = match unsafe { edge_options_from_c(options) } {
+        let mut options = match unsafe { edge_options_from_c(options) } {
             Ok(options) => options,
             Err(()) => return einval(),
         };
+        options.configure_socket = configure_socket_from_c(configure_socket, configure_socket_userdata);
         unsafe {
             *out = Box::into_raw(Box::new(CfdConnector {
                 inner: EdgeConnector::new(options),

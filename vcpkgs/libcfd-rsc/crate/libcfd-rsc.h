@@ -40,6 +40,9 @@
  *   thread-safety are the caller's responsibility; they must stay valid while
  *   the associated origin/connector can invoke callbacks.  Do not mutate an
  *   origin while a cfd_run() using it is active.
+ *   configure_socket_userdata for cfd_quick_tunnel_create_ex() is used only
+ *   during that call; for cfd_connector_new_ex() it must remain valid while
+ *   the connector may open sockets.
  *
  * Request body
  *   The request body is read completely before the C callback runs, with a
@@ -85,6 +88,16 @@ extern "C" {
 #define CFD_TRANSPORT_AUTO 0   /* QUIC, then fall back to HTTP/2 */
 #define CFD_TRANSPORT_QUIC 1   /* QUIC only */
 #define CFD_TRANSPORT_H2   2   /* HTTP/2 only */
+
+/* cfd_socket_info.kind values */
+#define CFD_SOCKET_TCP 0
+#define CFD_SOCKET_UDP 1
+
+/* cfd_socket_info.purpose values */
+#define CFD_SOCKET_PURPOSE_EDGE               0
+#define CFD_SOCKET_PURPOSE_EDGE_DISCOVERY     1
+#define CFD_SOCKET_PURPOSE_QUICK_TUNNEL_API   2
+#define CFD_SOCKET_PURPOSE_UNKNOWN            -1
 
 typedef struct cfd_result {
     int64_t code;     /* CFD_* */
@@ -161,6 +174,25 @@ typedef struct cfd_quick_tunnel_options {
 } cfd_quick_tunnel_options;
 
 /*
+ * Borrowed socket information passed to cfd_configure_socket.
+ * peer is "IP:port" and is valid only during the callback.
+ * fd is a borrowed OS socket descriptor; do not close it.
+ */
+typedef struct cfd_socket_info {
+    int32_t     kind;     /* CFD_SOCKET_TCP / CFD_SOCKET_UDP */
+    int32_t     purpose;  /* CFD_SOCKET_PURPOSE_* */
+    const char *peer;
+    int         fd;
+} cfd_socket_info;
+
+/*
+ * Adjusts a socket libcfd has just created, before it binds/connects.
+ * Return 0 to accept; non-zero to reject (libcfd reports an error).
+ * The callback must not unwind across the C ABI.
+ */
+typedef int (*cfd_configure_socket)(void *userdata, const cfd_socket_info *socket);
+
+/*
  * Edge connection options.  Zero-initialise the struct to get the library
  * defaults:
  *   transport              CFD_TRANSPORT_AUTO
@@ -218,6 +250,15 @@ void cfd_free_result(cfd_result *result);
 cfd_result cfd_quick_tunnel_create(const cfd_quick_tunnel_options *options,
                                    cfd_tunnel **out);
 
+/*
+ * Like cfd_quick_tunnel_create(), but installs a configure_socket callback
+ * for the quick-tunnel API request socket.  configure_socket may be NULL.
+ */
+cfd_result cfd_quick_tunnel_create_ex(const cfd_quick_tunnel_options *options,
+                                      cfd_configure_socket configure_socket,
+                                      void *configure_socket_userdata,
+                                      cfd_tunnel **out);
+
 /* Loads cloudflared credentials.  Does not block on the network. */
 cfd_result cfd_named_tunnel_from_file(const char *path, cfd_tunnel **out);
 
@@ -263,6 +304,16 @@ void cfd_origin_free(cfd_origin *origin);
 /* Creates a connector from options (NULL means all defaults). */
 cfd_result cfd_connector_new(const cfd_edge_options *options,
                              cfd_connector **out);
+
+/*
+ * Like cfd_connector_new(), but installs a configure_socket callback for
+ * sockets opened for edge discovery and edge connections.
+ * configure_socket may be NULL.
+ */
+cfd_result cfd_connector_new_ex(const cfd_edge_options *options,
+                                cfd_configure_socket configure_socket,
+                                void *configure_socket_userdata,
+                                cfd_connector **out);
 
 void cfd_connector_free(cfd_connector *connector);
 

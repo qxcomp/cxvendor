@@ -1,21 +1,21 @@
 set(VCPKG_BUILD_TYPE release)
 set(VCPKG_POLICY_MISMATCHED_NUMBER_OF_BINARIES enabled)
 
-# Builds libcfd-rsc from upstream apersomany/libcfd (tag 0.3.1) plus the
+# Builds libcfd-rsc from upstream apersomany/libcfd (tag 0.4.1) plus the
 # bundled C ABI wrapper crate (crate/), following
 # /mnt/sda5/aurci2/pkgrepos/libcfd-rsc/PKGBUILD.
 #
 # Produces:
 #   libcfd-rsc.{so|dylib}  C ABI (wrapper cdylib)
 #   libcfd-rsn.{so|dylib}  Rust ABI (upstream dylib)
-#   tools/libcfd-rsc/libcfd-*  5 upstream examples
+#   tools/libcfd-rsc/libcfd-*  upstream examples
 #
-# SHA512 measured from the apersomany/libcfd 0.3.1 GitHub archive.
+# SHA512 measured from the apersomany/libcfd 0.4.1 GitHub archive.
 vcpkg_from_github(
     OUT_SOURCE_PATH SOURCE_PATH
     REPO apersomany/libcfd
-    REF "0.3.1"
-    SHA512 80d44f40f32b624c8d7ea866709b14c4776774fd631974a2b75d6460607ee9fe857cf7ee21b53b9e9e85ec507bee9be3de42d5659c7787b50fdd8974df1e1d13
+    REF "0.4.1"
+    SHA512 8005b6673a6824339bed28bfb0f229aa9082a1705bb4e30ee36149a82b23980918e4a96eb4c1f1429b393ca03ef0c0e6f3eac44b9fcd166cb38a135d00281ae6
     HEAD_REF main
     GITHUB_HOST "https://gh-proxy.com/https://github.com"
 )
@@ -153,7 +153,7 @@ vcpkg_execute_required_process(
 set(_examples_dir "${_cargo_target_dir}/${_rust_target}/release/examples")
 set(_tools_dir "${CURRENT_PACKAGES_DIR}/tools/${PORT}")
 file(MAKE_DIRECTORY "${_tools_dir}")
-foreach(_ex IN ITEMS quick_tunnel h2_tunnel named_tunnel origin_ws_tcp axum_tunnel)
+foreach(_ex IN ITEMS quick_tunnel named_tunnel websocket_echo tcp_forward axum_router)
     set(_src "${_examples_dir}/${_ex}")
     if(VCPKG_TARGET_IS_WINDOWS)
         set(_src "${_src}.exe")
