@@ -13,6 +13,7 @@
 
 use std::cell::RefCell;
 use std::ffi::{c_char, c_void, CStr, CString, OsStr};
+use std::io::Read;
 use std::os::fd::{AsFd, AsRawFd, FromRawFd};
 use std::os::unix::ffi::OsStrExt;
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -31,6 +32,7 @@ use libcfd::{
 };
 use tokio::sync::watch;
 use tokio_util::compat::TokioAsyncReadCompatExt;
+use tokio_util::io::SyncIoBridge;
 
 pub const CFD_OK: i64 = 0;
 pub const CFD_ERR: i64 = -1;
@@ -47,7 +49,7 @@ const CFD_SOCKET_UDP: i32 = 1;
 const CFD_SOCKET_PURPOSE_EDGE: i32 = 0;
 const CFD_SOCKET_PURPOSE_EDGE_DISCOVERY: i32 = 1;
 const CFD_SOCKET_PURPOSE_QUICK_TUNNEL_API: i32 = 2;
-const CFD_SOCKET_PURPOSE_UNKNOWN: i32 = -1
+const CFD_SOCKET_PURPOSE_UNKNOWN: i32 = -1;
 
 const MAX_BODY_BYTES: usize = 64 * 1024 * 1024;
 
@@ -96,8 +98,20 @@ pub struct CfdHttpRequest {
     pub body_len: usize,
 }
 
+/// Must stay layout-compatible with `struct cfd_http_request_meta`.
+#[repr(C)]
+pub struct CfdHttpRequestMeta {
+    pub method: *const c_char,
+    pub uri: *const c_char,
+    pub headers: *const CfdHeader,
+    pub header_count: usize,
+    pub content_length: u64,
+}
+
 unsafe impl Send for CfdHttpRequest {}
 unsafe impl Sync for CfdHttpRequest {}
+unsafe impl Send for CfdHttpRequestMeta {}
+unsafe impl Sync for CfdHttpRequestMeta {}
 
 /// Must stay layout-compatible with `struct cfd_quick_tunnel_options`.
 #[repr(C)]
@@ -136,12 +150,16 @@ pub struct CfdSocketInfo {
 }
 
 type HttpHandler = extern "C" fn(*mut c_void, *const CfdHttpRequest, *mut CfdHttpResponder);
+type HttpHandlerStream =
+    extern "C" fn(*mut c_void, *const CfdHttpRequestMeta, *mut CfdBodyReader, *mut CfdHttpResponder);
 type WsHandler = extern "C" fn(*mut c_void, *const CfdHttpRequest, *mut CfdWsResponder);
 type TcpHandler = extern "C" fn(*mut c_void, *const CfdHttpRequest, *mut CfdTcpResponder);
 type ConnectedHandler = extern "C" fn(*mut c_void);
 type RemoteConfigHandler =
     extern "C" fn(*mut c_void, i32, *const *const c_char, *const *const c_char, usize);
 type ConfigureSocketHandler = extern "C" fn(*mut c_void, *const CfdSocketInfo) -> i32;
+type ResponseBodyRead = extern "C" fn(*mut c_void, *mut u8, usize) -> i64;
+type ResponseBodyClose = extern "C" fn(*mut c_void);
 
 pub struct CfdTunnel {
     inner: Tunnel,
@@ -151,9 +169,16 @@ pub struct CfdConnector {
     inner: EdgeConnector,
 }
 
+enum HttpOriginMode {
+    Buffered { handler: HttpHandler, userdata: usize },
+    Stream {
+        handler: HttpHandlerStream,
+        userdata: usize,
+    },
+}
+
 pub struct CfdOrigin {
-    http: HttpHandler,
-    http_userdata: usize,
+    http: HttpOriginMode,
     ws: Option<(WsHandler, usize)>,
     tcp: Option<(TcpHandler, usize)>,
 }
@@ -170,6 +195,10 @@ pub struct CfdStream {
 
 pub struct CfdHttpResponder {
     inner: Option<HttpResponder>,
+}
+
+pub struct CfdBodyReader {
+    inner: Option<Body>,
 }
 
 pub struct CfdWsResponder {
@@ -342,6 +371,58 @@ impl PreparedRequest {
     }
 }
 
+struct PreparedRequestMeta {
+    method: CString,
+    uri: CString,
+    _header_storage: Vec<(CString, CString)>,
+    headers: Vec<CfdHeader>,
+    content_length: u64,
+}
+
+impl PreparedRequestMeta {
+    fn from_request(request: &Request) -> Self {
+        let method = cstring_lossy(request.method.as_str());
+        let uri = cstring_lossy(&request.uri.to_string());
+        let mut header_storage = Vec::with_capacity(request.headers.len());
+        for (name, value) in &request.headers {
+            let value_text = match value.to_str() {
+                Ok(text) => text.to_owned(),
+                Err(_) => String::from_utf8_lossy(value.as_bytes()).into_owned(),
+            };
+            header_storage.push((cstring_lossy(name.as_str()), cstring_lossy(&value_text)));
+        }
+        let header_array = header_storage
+            .iter()
+            .map(|(name, value)| CfdHeader {
+                name: name.as_ptr(),
+                value: value.as_ptr(),
+            })
+            .collect();
+        let content_length = request.body.size_hint().unwrap_or(u64::MAX);
+        Self {
+            method,
+            uri,
+            _header_storage: header_storage,
+            headers: header_array,
+            content_length,
+        }
+    }
+
+    fn as_c(&self) -> CfdHttpRequestMeta {
+        CfdHttpRequestMeta {
+            method: self.method.as_ptr(),
+            uri: self.uri.as_ptr(),
+            headers: if self.headers.is_empty() {
+                ptr::null()
+            } else {
+                self.headers.as_ptr()
+            },
+            header_count: self.headers.len(),
+            content_length: self.content_length,
+        }
+    }
+}
+
 fn status_from_c(status: i32) -> Result<StatusCode, String> {
     let status = u16::try_from(status).map_err(|_| format!("invalid HTTP status {status}"))?;
     StatusCode::from_u16(status).map_err(|e| format!("invalid HTTP status {status}: {e}"))
@@ -407,6 +488,64 @@ impl HttpOrigin for HttpCallback {
                 handler(userdata as *mut c_void, &c_request, responder);
             }
         });
+    }
+}
+
+#[derive(Clone, Copy)]
+struct HttpStreamCallback {
+    handler: HttpHandlerStream,
+    userdata: usize,
+}
+
+impl HttpOrigin for HttpStreamCallback {
+    fn handle(&self, request: Request, respond: HttpResponder) {
+        let handler = self.handler;
+        let userdata = self.userdata;
+        let _ = std::thread::spawn(move || {
+            let prepared = PreparedRequestMeta::from_request(&request);
+            let c_request = prepared.as_c();
+            let reader = Box::into_raw(Box::new(CfdBodyReader {
+                inner: Some(request.body),
+            }));
+            let responder = Box::into_raw(Box::new(CfdHttpResponder {
+                inner: Some(respond),
+            }));
+            unsafe {
+                handler(userdata as *mut c_void, &c_request, reader, responder);
+            }
+        });
+    }
+}
+
+struct CallbackRead {
+    read: ResponseBodyRead,
+    close: Option<ResponseBodyClose>,
+    userdata: usize,
+}
+
+unsafe impl Send for CallbackRead {}
+
+impl Read for CallbackRead {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        let rc = unsafe { (self.read)(self.userdata as *mut c_void, buf.as_mut_ptr(), buf.len()) };
+        if rc > 0 {
+            Ok(rc as usize)
+        } else if rc == 0 {
+            Ok(0)
+        } else {
+            Err(std::io::Error::new(
+                std::io::ErrorKind::Other,
+                format!("cfd response body read callback returned {rc}"),
+            ))
+        }
+    }
+}
+
+impl Drop for CallbackRead {
+    fn drop(&mut self) {
+        if let Some(close) = self.close {
+            unsafe { close(self.userdata as *mut c_void) };
+        }
     }
 }
 
@@ -484,10 +623,16 @@ impl StreamOrigin<TcpResponder> for TcpCallback {
 
 impl CfdOrigin {
     fn build(&self) -> Origin {
-        let mut origin = Origin::http(HttpCallback {
-            handler: self.http,
-            userdata: self.http_userdata,
-        });
+        let mut origin = match self.http {
+            HttpOriginMode::Buffered { handler, userdata } => Origin::http(HttpCallback {
+                handler,
+                userdata,
+            }),
+            HttpOriginMode::Stream { handler, userdata } => Origin::http(HttpStreamCallback {
+                handler,
+                userdata,
+            }),
+        };
         if let Some((handler, userdata)) = self.ws {
             origin = origin.with_websocket(WsCallback { handler, userdata });
         }
@@ -895,8 +1040,40 @@ pub unsafe extern "C" fn cfd_origin_new(
         };
         unsafe {
             *out = Box::into_raw(Box::new(CfdOrigin {
-                http,
-                http_userdata: userdata as usize,
+                http: HttpOriginMode::Buffered {
+                    handler: http,
+                    userdata: userdata as usize,
+                },
+                ws: None,
+                tcp: None,
+            }));
+        }
+        ok_empty()
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn cfd_origin_new_http_stream(
+    http: Option<HttpHandlerStream>,
+    userdata: *mut c_void,
+    out: *mut *mut CfdOrigin,
+) -> CfdResult {
+    guard("cfd_origin_new_http_stream", || {
+        if out.is_null() {
+            return einval();
+        }
+        unsafe {
+            *out = ptr::null_mut();
+        }
+        let Some(http) = http else {
+            return einval();
+        };
+        unsafe {
+            *out = Box::into_raw(Box::new(CfdOrigin {
+                http: HttpOriginMode::Stream {
+                    handler: http,
+                    userdata: userdata as usize,
+                },
                 ws: None,
                 tcp: None,
             }));
@@ -1088,6 +1265,103 @@ pub unsafe extern "C" fn cfd_http_respond(
             Err(message) => inner.fail(format!("cfd_http_respond: {message}")),
         }
     }));
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn cfd_http_respond_stream(
+    responder: *mut CfdHttpResponder,
+    status: i32,
+    headers: *const CfdHeader,
+    header_count: usize,
+    read: Option<ResponseBodyRead>,
+    close: Option<ResponseBodyClose>,
+    userdata: *mut c_void,
+    _content_length: u64,
+) {
+    let _ = catch_unwind(AssertUnwindSafe(|| {
+        if responder.is_null() {
+            if let Some(close) = close {
+                unsafe { close(userdata) };
+            }
+            return;
+        }
+        let mut owner = unsafe { Box::from_raw(responder) };
+        let Some(inner) = owner.inner.take() else {
+            if let Some(close) = close {
+                unsafe { close(userdata) };
+            }
+            return;
+        };
+        let Some(read) = read else {
+            if let Some(close) = close {
+                unsafe { close(userdata) };
+            }
+            inner.fail("cfd_http_respond_stream: read callback is null".to_owned());
+            return;
+        };
+
+        let outcome = (|| -> Result<Response, String> {
+            let status = status_from_c(status)?;
+            let headers = unsafe { headers_from_c(headers, header_count) }?;
+            let reader = CallbackRead {
+                read,
+                close,
+                userdata: userdata as usize,
+            };
+            let body = Body::from_reader(SyncIoBridge::new(reader).compat());
+            Ok(Response::new(status, headers, body))
+        })();
+
+        match outcome {
+            Ok(response) => inner.send(response),
+            Err(message) => inner.fail(format!("cfd_http_respond_stream: {message}")),
+        }
+    }));
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn cfd_body_reader_read(
+    reader: *mut CfdBodyReader,
+    buf: *mut u8,
+    cap: usize,
+    out_n: *mut usize,
+) -> i64 {
+    match catch_unwind(AssertUnwindSafe(|| {
+        if reader.is_null() || out_n.is_null() || (cap != 0 && buf.is_null()) {
+            return CFD_EINVAL;
+        }
+        unsafe {
+            *out_n = 0;
+        }
+        let Some(body) = (unsafe { &mut *reader }).inner.as_mut() else {
+            return CFD_EINVAL;
+        };
+        let dst = unsafe { std::slice::from_raw_parts_mut(buf, cap) };
+        let read = if tokio::runtime::Handle::try_current().is_ok() {
+            tokio::task::block_in_place(|| RT.block_on(futures_util::io::AsyncReadExt::read(body, dst)))
+        } else {
+            RT.block_on(futures_util::io::AsyncReadExt::read(body, dst))
+        };
+        match read {
+            Ok(n) => {
+                unsafe {
+                    *out_n = n;
+                }
+                CFD_OK
+            }
+            Err(_) => CFD_ERR,
+        }
+    })) {
+        Ok(code) => code,
+        Err(_) => CFD_EPANIC,
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn cfd_body_reader_free(reader: *mut CfdBodyReader) {
+    if !reader.is_null() {
+        drop(unsafe { Box::from_raw(reader) });
+    }
 }
 
 #[no_mangle]

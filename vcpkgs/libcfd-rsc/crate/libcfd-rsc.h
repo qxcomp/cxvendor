@@ -45,19 +45,30 @@
  *   the connector may open sockets.
  *
  * Request body
- *   The request body is read completely before the C callback runs, with a
- *   hard limit of 64 MiB.  A larger body fails the request without invoking
- *   the callback.  The body and all request strings are valid only for the
- *   duration of the callback; copy anything you need afterwards.
+ *   Buffered HTTP handlers (cfd_origin_new): the request body is read
+ *   completely before the C callback runs, with a hard limit of 64 MiB.  A
+ *   larger body fails the request without invoking the callback.  The body and
+ *   all request strings are valid only for the duration of the callback.
+ *
+ *   Streaming HTTP handlers (cfd_origin_new_http_stream): the callback
+ *   receives request metadata and a cfd_body_reader instead of buffered bytes.
+ *   The callback may block while reading the body; the library invokes it on a
+ *   worker thread.  The body reader may be read during the callback or moved
+ *   to one other thread and read later, but never read concurrently.  Free it
+ *   with cfd_body_reader_free() when no longer needed (after EOF/error, or if
+ *   you abandon it).  Request strings are valid only for the callback.
  *
  * Responders
  *   Every responder must be used exactly once, either during the callback or
  *   later from any one thread; never call the same responder concurrently.
- *   cfd_http_respond()/cfd_http_fail() and their websocket/TCP counterparts
- *   consume the responder and free it.  Calling a responder twice, or using a
- *   pointer after it was consumed, is undefined behaviour.  If a responder is
- *   never used, the request stays pending until the tunnel shuts down and the
- *   responder allocation leaks.
+ *   cfd_http_respond()/cfd_http_respond_stream()/cfd_http_fail() and their
+ *   websocket/TCP counterparts consume the responder and free it.  Calling a
+ *   responder twice, or using a pointer after it was consumed, is undefined
+ *   behaviour.  If a responder is never used, the request stays pending until
+ *   the tunnel shuts down and the responder allocation leaks.
+ *
+ *   cfd_http_respond_stream() pulls response bytes via callback; read/close
+ *   may run on library threads and must not unwind across the C ABI.
  *
  * Streams
  *   A stream is created from an already-connected, owned TCP file descriptor
@@ -77,6 +88,11 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+#define LIBCFD_RSC_VERSION "0.4.1"
+#define LIBCFD_RSC_VERSION_MAJOR 0
+#define LIBCFD_RSC_VERSION_MINOR 4
+#define LIBCFD_RSC_VERSION_PATCH 1
 
 /* cfd_result.code values */
 #define CFD_OK      0   /* success */
@@ -99,6 +115,10 @@ extern "C" {
 #define CFD_SOCKET_PURPOSE_QUICK_TUNNEL_API   2
 #define CFD_SOCKET_PURPOSE_UNKNOWN            -1
 
+/* cfd_tunnel_kind() out values */
+#define CFD_TUNNEL_QUICK 1
+#define CFD_TUNNEL_NAMED 2
+
 typedef struct cfd_result {
     int64_t code;     /* CFD_* */
     char   *errmsg;   /* library-owned, may be NULL */
@@ -111,6 +131,7 @@ typedef struct cfd_connector cfd_connector;
 typedef struct cfd_origin    cfd_origin;
 typedef struct cfd_stop      cfd_stop;
 typedef struct cfd_stream    cfd_stream;
+typedef struct cfd_body_reader cfd_body_reader;
 
 typedef struct cfd_http_responder cfd_http_responder;
 typedef struct cfd_ws_responder   cfd_ws_responder;
@@ -130,6 +151,15 @@ typedef struct cfd_http_request {
     size_t             body_len;
 } cfd_http_request;
 
+/* Request metadata for streaming HTTP handlers (body is read via cfd_body_reader). */
+typedef struct cfd_http_request_meta {
+    const char        *method;
+    const char        *uri;
+    const cfd_header  *headers;
+    size_t             header_count;
+    uint64_t           content_length; /* UINT64_MAX when unknown */
+} cfd_http_request_meta;
+
 /*
  * HTTP origin callback.  request and responder are only guaranteed to be
  * valid for the duration of the callback (the responder may be kept and used
@@ -139,15 +169,37 @@ typedef void (*cfd_http_handler)(void *userdata,
                                  const cfd_http_request *request,
                                  cfd_http_responder *responder);
 
+/*
+ * Streaming HTTP origin callback.  request/body_reader/responder are valid for
+ * the duration of the callback, but body_reader and responder may be moved to
+ * one other thread and used later (never concurrently).
+ */
+typedef void (*cfd_http_handler_stream)(void *userdata,
+                                        const cfd_http_request_meta *request,
+                                        cfd_body_reader *body_reader,
+                                        cfd_http_responder *responder);
+
 /* WebSocket origin callback; same lifetime rules as cfd_http_handler. */
 typedef void (*cfd_ws_handler)(void *userdata,
                                const cfd_http_request *request,
                                cfd_ws_responder *responder);
 
+/* Streaming WebSocket origin callback (body read via cfd_body_reader). */
+typedef void (*cfd_ws_handler_stream)(void *userdata,
+                                      const cfd_http_request_meta *request,
+                                      cfd_body_reader *body_reader,
+                                      cfd_ws_responder *responder);
+
 /* Raw TCP origin callback; same lifetime rules as cfd_http_handler. */
 typedef void (*cfd_tcp_handler)(void *userdata,
                                 const cfd_http_request *request,
                                 cfd_tcp_responder *responder);
+
+/* Streaming TCP origin callback (body read via cfd_body_reader). */
+typedef void (*cfd_tcp_handler_stream)(void *userdata,
+                                       const cfd_http_request_meta *request,
+                                       cfd_body_reader *body_reader,
+                                       cfd_tcp_responder *responder);
 
 /* Called after the edge connection has registered. */
 typedef void (*cfd_on_connected)(void *userdata);
@@ -287,6 +339,10 @@ cfd_result cfd_tunnel_account_tag(const cfd_tunnel *tunnel);
 cfd_result cfd_origin_new(cfd_http_handler http, void *userdata,
                           cfd_origin **out);
 
+/* Creates an origin whose HTTP handler receives a streaming request body. */
+cfd_result cfd_origin_new_http_stream(cfd_http_handler_stream http, void *userdata,
+                                      cfd_origin **out);
+
 /* Adds (or, with ws == NULL, removes) the WebSocket handler. */
 cfd_result cfd_origin_set_websocket(cfd_origin *origin,
                                     cfd_ws_handler ws, void *userdata);
@@ -341,6 +397,30 @@ cfd_result cfd_run(cfd_connector *connector, cfd_tunnel *tunnel,
 void cfd_http_respond(cfd_http_responder *responder, int status,
                       const cfd_header *headers, size_t header_count,
                       const uint8_t *body, size_t body_len);
+
+/*
+ * Response body source for cfd_http_respond_stream().
+ * read returns >0 bytes read, 0 on EOF, <0 on error.
+ * close is optional and, when present, is called once by the library.
+ */
+typedef int64_t (*cfd_response_body_read)(void *userdata, uint8_t *buf, size_t cap);
+typedef void (*cfd_response_body_close)(void *userdata);
+
+/*
+ * Sends an HTTP response whose body is pulled by callback.
+ * Consumes responder. content_length is UINT64_MAX when unknown.
+ */
+void cfd_http_respond_stream(cfd_http_responder *responder,
+                             int status,
+                             const cfd_header *headers, size_t header_count,
+                             cfd_response_body_read read,
+                             cfd_response_body_close close,
+                             void *userdata,
+                             uint64_t content_length);
+
+/* Reads up to cap bytes into buf.  On success sets *out_n (0 means EOF). */
+int64_t cfd_body_reader_read(cfd_body_reader *reader, uint8_t *buf, size_t cap, size_t *out_n);
+void cfd_body_reader_free(cfd_body_reader *reader);
 
 /* Fails the HTTP request with message (NULL means "origin failed"). */
 void cfd_http_fail(cfd_http_responder *responder, const char *message);

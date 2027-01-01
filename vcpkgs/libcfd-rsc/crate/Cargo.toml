@@ -13,5 +13,6 @@ crate-type = ["cdylib"]
 libcfd = { path = "../libcfd/crates/libcfd", features = ["axum-origin"] }
 futures-util = { version = "0.3", features = ["io"] }
 http = "1"
+serde_json = "1"
 tokio = { version = "1", features = ["rt-multi-thread", "net", "io-util", "sync", "time"] }
-tokio-util = { version = "0.7", features = ["compat"] }
+tokio-util = { version = "0.7", features = ["compat", "io"] }
