@@ -220,18 +220,6 @@ typedef void (*cfd_on_remote_configuration)(void *userdata,
                                             size_t count);
 
 /*
- * Quick-tunnel creation options.
- *   service_url     NULL or empty: https://api.trycloudflare.com
- *   http_timeout_ms 0: default (15000 ms)
- */
-typedef struct cfd_quick_tunnel_options {
-    const char *service_url;
-    uint64_t    http_timeout_ms;
-    cfd_configure_socket configure_socket; /* NULL: no hook */
-    void                *configure_socket_userdata;
-} cfd_quick_tunnel_options;
-
-/*
  * Borrowed socket information passed to cfd_configure_socket.
  * peer is "IP:port" and is valid only during the callback.
  * fd is a borrowed OS socket descriptor; do not close it.
@@ -249,6 +237,18 @@ typedef struct cfd_socket_info {
  * The callback must not unwind across the C ABI.
  */
 typedef int (*cfd_configure_socket)(void *userdata, const cfd_socket_info *socket);
+
+/*
+ * Quick-tunnel creation options.
+ *   service_url     NULL or empty: https://api.trycloudflare.com
+ *   http_timeout_ms 0: default (15000 ms)
+ */
+typedef struct cfd_quick_tunnel_options {
+    const char *service_url;
+    uint64_t    http_timeout_ms;
+    cfd_configure_socket configure_socket; /* NULL: no hook */
+    void                *configure_socket_userdata;
+} cfd_quick_tunnel_options;
 
 /*
  * Edge connection options.  Zero-initialise the struct to get the library
